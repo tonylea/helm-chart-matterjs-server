@@ -1,0 +1,29 @@
+suite: Storage
+release:
+  name: matter
+tests:
+  - it: creates a volume on the default storage class
+    template: templates/data-volume.yaml
+    asserts:
+      - notExists:
+          path: spec.storageClassName
+      - equal:
+          path: spec.resources.requests.storage
+          value: 256Mi
+
+  - it: creates no volume when given a claim
+    template: templates/data-volume.yaml
+    set:
+      persistence.data.existingClaim: my-claim
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: mounts the claim it's given
+    template: templates/deployment.yaml
+    set:
+      persistence.data.existingClaim: my-claim
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0].persistentVolumeClaim.claimName
+          value: my-claim
