@@ -1,16 +1,12 @@
 image:
   tag: ""
 
-# fatal, error, warn, notice, info or debug.
 logLevel: info
 
 network:
-  # A macvlan NetworkAttachmentDefinition on the devices' network.
-  # Without a name, the pod uses its node's network.
   multus:
     name: ""
     namespace: ""
-    # With the prefix length, for example 192.0.2.10/24.
     ips: []
     mac: ""
 

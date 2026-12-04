@@ -7,7 +7,6 @@ metadata:
     {{- include "matterjs-server.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  # Two servers must never control the same devices at once.
   strategy:
     type: Recreate
   selector:
@@ -25,7 +24,7 @@ spec:
       {{- if not $multus.name }}
       hostNetwork: true
       {{- end }}
-      # The server reads every MATTER_* variable as a setting, and Kubernetes adds some for a Service named matter-*.
+      # The server reads MATTER_* variables as settings, and service links add some.
       enableServiceLinks: false
       automountServiceAccountToken: false
       securityContext:
@@ -44,13 +43,11 @@ spec:
               value: {{ .Values.logLevel | quote }}
             - name: MATTER_LOG_FORMAT
               value: plain
-            # Without it, the web UI asks for the server's address when it's opened through a proxy.
             - name: PRODUCTION_MODE
               value: "true"
             {{- if $multus.name }}
             - name: PRIMARY_INTERFACE
               value: net1
-            # The API has no login, so it stays off the devices' network.
             - name: LISTEN_ADDRESS
               valueFrom:
                 fieldRef:
@@ -59,7 +56,6 @@ spec:
           ports:
             - name: http
               containerPort: 5580
-          # The first start can take 15 minutes when it migrates Python Matter Server's data.
           startupProbe:
             httpGet:
               path: /health
@@ -81,7 +77,7 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          # The image's ping gets NET_RAW from its file, which allowPrivilegeEscalation: false would block.
+          # allowPrivilegeEscalation: false would break ping.
           securityContext:
             readOnlyRootFilesystem: true
             capabilities:
