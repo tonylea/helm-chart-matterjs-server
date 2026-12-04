@@ -1,0 +1,52 @@
+suite: Network
+release:
+  name: matter
+templates:
+  - templates/deployment.yaml
+tests:
+  - it: uses the node's network by default
+    asserts:
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+      - notExists:
+          path: spec.template.metadata.annotations
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LISTEN_ADDRESS
+          any: true
+
+  - it: joins the devices' network and keeps the API off it
+    set:
+      network.multus:
+        name: devices
+        namespace: kube-system
+        ips: [192.0.2.10/24]
+        mac: 02:00:00:00:00:01
+    asserts:
+      - notExists:
+          path: spec.template.spec.hostNetwork
+      - equal:
+          path: spec.template.metadata.annotations["k8s.v1.cni.cncf.io/networks"]
+          value: '[{"interface":"net1","ips":["192.0.2.10/24"],"mac":"02:00:00:00:00:01","name":"devices","namespace":"kube-system"}]'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRIMARY_INTERFACE
+            value: net1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LISTEN_ADDRESS
+            valueFrom:
+              fieldRef:
+                fieldPath: status.podIP
+
+  - it: leaves out the Multus settings that aren't given
+    set:
+      network.multus.name: devices
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["k8s.v1.cni.cncf.io/networks"]
+          value: '[{"interface":"net1","name":"devices"}]'

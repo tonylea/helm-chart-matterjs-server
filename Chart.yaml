@@ -1,0 +1,9 @@
+apiVersion: v2
+name: matterjs-server
+description: Deploys Matter server, which pairs Matter devices and controls them for Home Assistant
+type: application
+version: 1.0.0
+appVersion: "1.6.1"
+home: https://github.com/tonylea/helm-chart-matterjs-server
+sources:
+  - https://github.com/matter-js/matterjs-server

@@ -1,0 +1,96 @@
+{{- $multus := .Values.network.multus }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "matterjs-server.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "matterjs-server.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "matterjs-server.labels" . | nindent 8 }}
+      {{- if $multus.name }}
+      annotations:
+        k8s.v1.cni.cncf.io/networks: {{ include "matterjs-server.networks" $multus | quote }}
+      {{- end }}
+    spec:
+      {{- if not $multus.name }}
+      hostNetwork: true
+      {{- end }}
+      # The server reads MATTER_* variables as settings, and service links add some.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: matterjs-server
+          image: ghcr.io/matter-js/matterjs-server:{{ .Values.image.tag | default .Chart.AppVersion }}
+          env:
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: MATTER_LOG_FORMAT
+              value: plain
+            - name: PRODUCTION_MODE
+              value: "true"
+            {{- if $multus.name }}
+            - name: PRIMARY_INTERFACE
+              value: net1
+            - name: LISTEN_ADDRESS
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 5580
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 6
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # allowPrivilegeEscalation: false would break ping.
+          securityContext:
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_RAW]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.data.existingClaim | default .Release.Name }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
